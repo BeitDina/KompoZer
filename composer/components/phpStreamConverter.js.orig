@@ -1,0 +1,125 @@
+const Cc = Components.classes;
+const Ci = Components.interfaces;
+const PHP_CONV_CID = Components.ID("{aa33d030-4e80-4ae3-88b0-6139142c9691}");
+
+const nsBinaryInputStream = Components.Constructor(
+                              "@mozilla.org/binaryinputstream;1",
+                              "nsIBinaryInputStream", "setInputStream");
+const nsConverter = Components.Constructor(
+                              "@mozilla.org/intl/scriptableunicodeconverter",
+                              "nsIScriptableUnicodeConverter");
+
+function PHPStreamConverter() {
+  var _listener = null;
+  var _data = "";
+
+  this.asyncConvertData = function(aFromType, aToType, aListener, aCtx) {
+	  _listener = aListener;
+  };
+  
+  this.convert = function (aFromStream, aFromType, aToType, aCtx) {
+	  return aFromStream;
+  };
+
+  this.onStartRequest = function (aRequest, aCtx) {
+	  var channel = aRequest.QueryInterface(Ci.nsIChannel);
+
+    // Hack the content type under which the document is see by the browser
+	  channel.contentType = "text/html";
+	  _listener.onStartRequest(channel, aCtx);
+  };
+
+  this.onDataAvailable = function (aRequest, aCtx, aInputStream, aOffset, aCount) {
+    var binaryInputStream = new nsBinaryInputStream(aInputStream);
+    _data += binaryInputStream.readBytes(binaryInputStream.available());
+  };
+  
+  this.onStopRequest = function (aRequest, aCtx, aStatusCode) {
+	  var channel = aRequest.QueryInterface(Ci.nsIChannel);
+
+    // XXX Do what you want with _data!
+
+
+    // Serialise the result back into the browser
+    var converter = new nsConverter();
+    converter.charset = channel.contentCharset || "UTF-8";
+    var stream = converter.convertToInputStream(_data);
+
+  	_listener.onDataAvailable(channel, aCtx, stream, 0, stream.available());
+	  _listener.onStopRequest(channel, aCtx, aStatusCode);
+  };
+};
+
+var PHPStreamConverterFactory = {
+  createInstance: function (aOuter, iid) {
+  	if (aOuter != null)
+      throw Components.results.NS_ERROR_NO_AGGREGATION;
+	
+	  if (iid.equals(Ci.nsISupports) ||
+	      iid.equals(Ci.nsIStreamConverter) ||
+	      iid.equals(Ci.nsIStreamListener) ||
+  	    iid.equals(Ci.nsIRequestObserver))
+	  	return new PHPStreamConverter();
+
+  	throw Components.results.NS_ERROR_INVALID_ARG;
+  }
+};
+
+var PHPReaderModule = {
+  registerSelf: function (aComponentManager, aFileSpec, aLocation, aType) {
+	  aComponentManager.QueryInterface(Ci.nsIComponentRegistrar);
+    // Add the handle types here if needed
+	  const PHP_TYPES = [
+      [ "application/x-httpd-php", "php"]
+  	];
+
+	  var catman = Cc["@mozilla.org/categorymanager;1"]
+                 .getService(Ci.nsICategoryManager);
+
+	  // Ad the PHP type to the category manager
+	  for (var i in PHP_TYPES) {
+      var [type, ext] = PHP_TYPES[i];
+		  var conversion  = '?from=' + type + '&to=*/*';
+		
+		  catman.deleteCategoryEntry("ext-to-type-mapping", ext, true);
+		  catman.addCategoryEntry("ext-to-type-mapping", ext, aType, false, true);
+
+		  catman.deleteCategoryEntry("@mozilla.org/streamconv;1", conversion,
+                                 true);
+		  catman.addCategoryEntry("@mozilla.org/streamconv;1", 
+                              conversion, ext + " to HTML stream converter",
+                              false, true);
+
+  		aComponentManager.registerFactoryLocation(
+	  		PHP_CONV_CID,
+		  	"PHP Stream Converter",
+			  "@mozilla.org/streamconv;1" + conversion,
+  			aFileSpec,
+	  		aLocation,
+		  	aType);
+	  }
+  },
+
+  unregisterSelf: function (aComponentManager, aFileSpec, aLocation) {
+  },
+
+  getClassObject: function (aComponentManager, cid, iid) {
+    if (cid.equals(PHP_CONV_CID))
+      return PHPStreamConverterFactory;
+
+    if (!iid.equals(Ci.nsIFactory))
+      throw Components.results.NS_ERROR_NOT_IMPLEMENTED;
+
+    throw Components.results.NS_ERROR_NO_INTERFACE;
+  },
+
+  canUnload: function (aComponentManager) {
+    return true;
+  }
+};
+
+/* entry point */
+function NSGetModule (aComponentManager, aFileSpec) {
+	return PHPReaderModule;
+};
+
