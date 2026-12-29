@@ -35,142 +35,105 @@
 #
 # ***** END LICENSE BLOCK *****
 
-DEPTH       = ../..
-topsrcdir   = @top_srcdir@
-srcdir      = @srcdir@
-VPATH       = @srcdir@
+DEPTH		= ../../..
+topsrcdir	= @top_srcdir@
+srcdir		= @srcdir@
+VPATH		= @srcdir@
 
 include $(DEPTH)/config/autoconf.mk
 
-MODULE      = gfx
-LIBRARY_NAME    = gkgfx
+MODULE		= gfx
+LIBRARY_NAME	= gfxps
 EXPORT_LIBRARY = 1
+IS_COMPONENT	= 1
+MODULE_NAME	= nsGfxPSModule
 GRE_MODULE	= 1
 LIBXUL_LIBRARY = 1
-
-PACKAGE_FILE = gfx.pkg
-
+EXTRA_DSO_LIBS = mozutil_s
 REQUIRES	= xpcom \
-		  windowwatcher \
-		  dom \
 		  string \
 		  widget \
-		  locale \
-		  view \
 		  pref \
+		  caps \
+		  locale \
+		  uconv \
+		  view \
+		  necko \
+		  imglib2 \
 		  unicharutil \
 		  $(NULL)
+EXTRA_DSO_LIBS += gkgfx
 
-DIRS        = shared
+CPPSRCS		= \
+		nsDeviceContextPS.cpp \
+		nsFontMetricsPS.cpp \
+                nsEPSObjectPS.cpp \
+		nsRenderingContextPS.cpp \
+		nsPostScriptObj.cpp \
+		nsAFMObject.cpp \
+		nsGfxFactoryPS.cpp \
+		nsTempfilePS.cpp \
+		nsPrintJobPS.cpp \
+		nsPrintJobFactoryPS.cpp \
+		$(NULL)
 
-ifdef MOZ_ENABLE_FREETYPE2
-DIRS        += freetype
-endif
+EXPORTS		= \
+		nsIDeviceContextPS.h \
+		nsGfxPSCID.h \
+		nsIDeviceContextSpecPS.h \
+		nsTempfilePS.h \
+                nsEPSObjectPS.h \
+		$(NULL)
 
-ifdef MOZ_ENABLE_POSTSCRIPT
-DIRS        += psshared ps
-endif
-
-ifeq ($(MOZ_GFX_TOOLKIT),cocoa)
-DIRS	    += mac
-endif
-
-ifneq (,$(filter beos os2 mac windows,$(MOZ_GFX_TOOLKIT)))
-DIRS        += $(MOZ_GFX_TOOLKIT)
-endif
-
-# Build xlibrgb only for X toolkits and/or Xprint
-ifneq (,$(filter xlib,$(MOZ_WIDGET_TOOLKIT))$(MOZ_ENABLE_XLIB)$(MOZ_ENABLE_XPRINT))
-DIRS        += xlibrgb
-endif
-
-ifdef MOZ_ENABLE_XPRINT
-DIRS        += xprintutil xprint 
-endif
-
-ifdef MOZ_ENABLE_CAIRO_GFX
-DIRS        += cairo
-else
- ifdef MOZ_ENABLE_GTK
- DIRS        += gtk
- endif
- ifdef MOZ_ENABLE_GTK2
- DIRS        += gtk
- endif
- ifdef MOZ_ENABLE_QT
- DIRS        += qt
- endif
- ifdef MOZ_ENABLE_XLIB
- DIRS        += xlib
- endif
- ifdef MOZ_ENABLE_PHOTON
- DIRS        += photon
- endif
-
-endif
-
-CPPSRCS = \
-        nsBlender.cpp \
-        nsColor.cpp \
-        nsColorNames.cpp \
-        nsDeviceContext.cpp \
-        nsFont.cpp \
-        nsFontList.cpp \
-        nsRect.cpp \
-        nsRegion.cpp \
-        nsTransform2D.cpp \
-        nsScriptableRegion.cpp \
-        nsPrintOptionsImpl.cpp \
-        nsPrintSettingsImpl.cpp \
-        nsPrintSession.cpp \
-        $(NULL)
-
-ifeq (,$(filter windows,$(MOZ_WIDGET_TOOLKIT)))
-REQUIRES += uconv
-endif
-
-ifneq (,$(filter gtk gtk2 xlib os2,$(MOZ_WIDGET_TOOLKIT)))
-CPPSRCS += \
-        nsRegionImpl.cpp \
-        $(NULL)
-endif
-
-ifneq (,$(filter gtk gtk2 xlib beos windows os2,$(MOZ_WIDGET_TOOLKIT)))
-CPPSRCS += imgScaler.cpp
-endif
-
-ifneq (,$(filter mac cocoa,$(MOZ_WIDGET_TOOLKIT)))
-CPPSRCS += \
-        mac/nsRegionPool.cpp \
-        $(NULL)
-endif
-
-ifeq ($(OS_ARCH),OS2)
-CPPSRCS += \
-        os2/nsOS2Uni.cpp \
-        os2/nsPaletteOS2.cpp \
-        $(NULL)
-EXPORTS += \
-        os2/nsOS2Uni.h \
-        os2/nsPaletteOS2.h \
-        $(NULL)
-endif
+EXPORT_RESOURCE	= \
+		$(srcdir)/sample.unixpsfonts.properties
 
 EXTRA_DSO_LDOPTS = \
-        $(DIST)/lib/$(LIB_PREFIX)mozutil_s.$(LIB_SUFFIX) \
-        $(MOZ_UNICHARUTIL_LIBS) \
-        $(MOZ_COMPONENT_LIBS) \
-        $(NULL)
+		-L$(DIST)/bin \
+		-L$(DIST)/lib \
+		-lgfxshared_s \
+		-lgfxpsshar \
+		$(EXTRA_DSO_LIBS) \
+		$(MOZ_COMPONENT_LIBS) \
+		$(MOZ_UNICHARUTIL_LIBS) \
+		$(NULL)
 
-ifneq (,$(filter mac cocoa,$(MOZ_WIDGET_TOOLKIT)))
+ifdef MOZ_ENABLE_XFT
 EXTRA_DSO_LDOPTS += \
-        $(TK_LIBS) \
-        $(NULL)
+		$(MOZ_XFT_LIBS) \
+		$(FT2_LIBS) \
+		-lfontconfig \
+		$(NULL)
 endif
 
-# This library is used by other shared libs in a static build
-FORCE_USE_PIC = 1
+ifneq (,$(MOZ_ENABLE_FREETYPE2)$(MOZ_ENABLE_XFT))
+CPPSRCS		+= \
+		nsType1.cpp \
+		$(NULL)
+endif
 
 include $(topsrcdir)/config/rules.mk
 
-DEFINES     += -D_IMPL_NS_GFX
+CFLAGS		+= $(TK_CFLAGS)
+CXXFLAGS	+= $(TK_CFLAGS)
+
+LOCAL_INCLUDES = \
+		-I../.. \
+		-I$(srcdir)/.. \
+                 $(NULL)
+
+ifdef MOZ_ENABLE_XFT
+INCLUDES		+= $(MOZ_XFT_CFLAGS)
+LOCAL_INCLUDES	+= -I$(srcdir)/../shared
+else
+ifdef MOZ_ENABLE_FREETYPE2
+INCLUDES	+= $(FT2_CFLAGS)
+endif
+endif
+
+libs::
+	$(INSTALL) $(EXPORT_RESOURCE) $(DIST)/bin/res
+
+install::
+	$(SYSINSTALL) $(IFLAGS1) $(EXPORT_RESOURCE) $(DESTDIR)$(mozappdir)/res
+
