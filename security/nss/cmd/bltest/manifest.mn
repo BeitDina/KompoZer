@@ -1,4 +1,4 @@
-# 
+#
 # ***** BEGIN LICENSE BLOCK *****
 # Version: MPL 1.1/GPL 2.0/LGPL 2.1
 #
@@ -34,29 +34,65 @@
 # the terms of any one of the MPL, the GPL or the LGPL.
 #
 # ***** END LICENSE BLOCK *****
-CORE_DEPTH = ../../..
 
-MODULE = nss
+DEPTH	= ../..
+# MODULE	= seccmd
 
-REQUIRES = seccmd dbm softoken
+REQUIRES = nss nspr libdbm
 
-INCLUDES += -I$(CORE_DEPTH)/nss/lib/softoken
+DIRS = lib  \
+ $(ZLIB_SRCDIR) \
+ addbuiltin \
+ atob  \
+ bltest \
+ btoa  \
+ certcgi \
+ certutil  \
+ checkcert  \
+ crlutil  \
+ crmftest \
+ dbtest \
+ derdump  \
+ digest  \
+ fipstest  \
+ makepqg  \
+ ocspclnt  \
+ oidcalc  \
+ p7content  \
+ p7env  \
+ p7sign  \
+ p7verify  \
+ pk12util \
+ pk11mode \
+ pp  \
+ rsaperf \
+ sdrtest \
+ selfserv  \
+ signtool \
+ signver \
+ shlibsign \
+ smimetools  \
+ SSLsample \
+ ssltap  \
+ strsclnt \
+ symkeyutil \
+ tstclnt  \
+ vfychain \
+ vfyserv \
+ modutil \
+ $(NULL)
 
-PROGRAM = bltest
+TEMPORARILY_DONT_BUILD = \
+ $(NULL)
 
- USE_STATIC_LIBS = 1
-
-EXPORTS = \
-	$(NULL)
-
-PRIVATE_EXPORTS = \
-	$(NULL)
-
-CSRCS = \
-	blapitest.c \
-	$(NULL)
-
-ifdef NSS_ENABLE_ECC
-DEFINES += -DNSS_ENABLE_ECC
-endif
-
+# rsaperf  \
+#
+#       needs to look at what needs to happen to make jar build in
+# the binary release environment.
+#
+# perror requires lib/strerror.c which requires the client code installed 
+# to build (requires allxpstr.h)
+#
+DONT_BULD = jar \
+ perror \
+$(NULL)
